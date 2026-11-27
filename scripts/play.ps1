@@ -1,6 +1,9 @@
 # Starts the title with the settings this fork is played with (README.md, "How to run it").
 #   scripts\play.ps1 -Exe <path of your own copy's executable>
+# -Console      console profile (series-x or series-s)
 # -Safe         without the newer, faster ways (the first thing to try when something is wrong)
+# -LowMemory    for 8 GB VRAM / 16-32 GB RAM PCs (disables texture pool, caps stage & window budget)
+# -Nvidia       safer relay/card-steps settings for NVIDIA GPUs (avoids skinned-mesh corruption)
 # -RayTracing   the title's own ray-traced indirect light: lit interiors, about a third slower
 # -Fsr4K        PC FidelityFX 4.1.2 at 3840x2160 (quality, balanced or performance)
 # -Build        target\diag (the default, the build all measurements are of) or target\release
@@ -8,7 +11,10 @@
 # Run it from a normal window, not as administrator: the driver then keeps its shader cache elsewhere.
 param(
     [Parameter(Mandatory)][string]$Exe,
+    [ValidateSet('series-x', 'series-s')][string]$Console,
     [switch]$Safe,
+    [switch]$LowMemory,
+    [switch]$Nvidia,
     [switch]$RayTracing,
     [ValidateSet('quality', 'balanced', 'performance')][string]$Fsr4K,
     [ValidateSet('diag', 'release')][string]$Build = 'diag',
@@ -24,6 +30,15 @@ if ($Safe) {
     $settings.VICTORY_UNDER_WIDE = '0'; $settings.VICTORY_LAND_ECHO = '0'
 } else {
     $settings.VICTORY_THIN = '1'; $settings.VICTORY_JOIN_PARTS = '8'; $settings.VICTORY_UPLOAD_AHEAD = '1'
+}
+if ($LowMemory) {
+    $settings.VICTORY_TEXTURE_POOL = '0'
+    $settings.VICTORY_TEXTURE_STAGE_MB = '64'
+    $settings.VICTORY_WINDOW_BUDGET_MB = '2048'
+}
+if ($Nvidia) {
+    $settings.VICTORY_RELAY = '1'
+    $settings.VICTORY_CARD_STEPS = '0'
 }
 if ($RayTracing) { $settings.VICTORY_BVH_BUILDER = '1' }
 if ($Fsr4K) { $settings.VICTORY_FSR_4K = $Fsr4K.ToLowerInvariant() }
@@ -44,5 +59,8 @@ if ($discarded) {
     Write-Host "Discarded inherited values for $($discarded.Name -join ', '). Use -More to pass them explicitly."
 }
 $Exe = (Resolve-Path $Exe).Path
+$runArgs = @('run', $Exe)
+if ($Console) { $runArgs += @('--console', $Console.ToLowerInvariant()) }
+$runArgs += '--execute'
 Push-Location (Join-Path $PSScriptRoot '..')   # victory.toml is looked for here
-try { & $victory run $Exe --execute } finally { Pop-Location }
+try { & $victory @runArgs } finally { Pop-Location }
